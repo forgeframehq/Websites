@@ -1,0 +1,2 @@
+// A tool's result as plain text, for the tests.
+export const flat = (r) => { const f = (q) => q == null ? '' : Array.isArray(q) ? q.map(f).join('\n') : typeof q !== 'object' ? String(q) : q.t === 'kv' ? q.rows.map((x) => x.join(': ')).join('\n') : q.t === 'table' ? [q.head, ...q.rows].map((x) => x.join('\t')).join('\n') : q.t === 'code' ? q.text : q.t === 'big' ? q.v + ' ' + q.label : q.t === 'css' ? q.code : q.html ?? q.svg ?? q.m ?? (q.blob ? `[file ${q.name}]` : ''); return f(r); };

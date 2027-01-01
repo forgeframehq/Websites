@@ -8,14 +8,18 @@ const link = (R, t) => `<a class="item" href="${R}${t.slug}/"><b>${esc(t.name)}<
 export const shell = (M, R, main, page = '') => `<a class="skip" href="#main">Skip to content</a>
 <header class="bar"><a class="logo" href="${R || './'}">${M.icons.logo}<span>${esc(SITE.name)}</span></a>
 <button type="button" class="find" data-find>${M.icons.search}<span>Search ${count(M)} tools</span><kbd></kbd></button>
-<nav aria-label="Main"><a class="ic" href="${R}saved/" aria-label="Saved tools">${M.icons.star}</a><button type="button" class="ic" data-theme aria-label="Change light or dark">${M.icons.sun}</button></nav></header>
+<nav aria-label="Main"><a class="ic wide-only" href="${R}start-with-a-file/">${M.icons['file-search']}<span>Start with a file</span></a><a class="ic wide-only" href="${R}saved/" aria-label="Saved tools">${M.icons.star}</a><button type="button" class="ic" data-theme aria-label="Change light or dark">${M.icons.sun}</button></nav></header>
 <main id="main" ${page}>${main}</main>
-<footer><p>${esc(SITE.name)} runs in your browser. Your files and text never go to a server.</p><nav aria-label="Footer"><a href="${R}all/">All tools</a><a href="${R}privacy/">Privacy</a><a href="${R}about/">About</a><a href="${R}licences/">Licences</a></nav></footer>`;
+<footer><p>${esc(SITE.name)} runs in your browser. Your files and text never go to a server.</p><nav aria-label="Footer"><a href="${R}all/">All tools</a><a href="${R}privacy/">Privacy</a><a href="${R}about/">About</a><a href="${R}licences/">Licences</a></nav></footer>
+<nav class="dock" aria-label="Quick links"><a href="${R || './'}">${M.icons.house}<span>Home</span></a><button type="button" data-find>${M.icons.search}<span>Search</span></button><a href="${R}start-with-a-file/">${M.icons['file-search']}<span>Use a file</span></a><a href="${R}saved/">${M.icons.star}<span>Saved</span></a></nav>`;
+export const fileStart = (M) => `<section class="head"><h1>What can I do with this file?</h1><p>Choose any file to see every tool that works on it. Then pick one, and it opens with your file ready.</p></section>
+<section class="filestart"><label class="drop"><input type="file" multiple data-suggest><b>${M.icons.upload}<span>Choose a file</span></b><span>or drop it here</span></label><p class="safe">${M.icons['shield-check']}<span>Your file is opened here, on your device. It is never uploaded.</span></p></section><div id="matches" aria-live="polite"></div>`;
 const SHORT = { pdf: 'PDF', image: 'Images', units: 'Units', security: 'Security', time: 'Time', design: 'Colour', math: 'Maths', dev: 'Code' };
 export const home = (M, R) => `<section class="hero"><h1>Your files never leave your device.</h1>
 <div class="say"><p><b>${count(M)} tools that come to your file,</b> so your file never goes to a server. Nothing is uploaded, and nobody else can read it.</p><p>Free, with no account and no adverts.</p></div>
 <div class="desk"><button type="button" class="bigfind" data-find>${M.icons.search}<span>What do you need to do?</span></button>
-<label class="drop"><input type="file" data-suggest><b>${M.icons.upload}Choose a file</b></label></div></section>
+</div>
+<label class="drop herofile"><input type="file" multiple data-suggest><b>${M.icons.upload}Start with a file</b><span>Choose or drop a PDF, photo, video or any other file, and see every tool that works on it.</span></label></section>
 <ul class="board2" aria-label="Main groups">${BOARD.map(([k, pic]) => `<li><a href="${R}${CATS[k][0]}/">${pic}<span>${SHORT[k]}</span></a></li>`).join('')}</ul>
 <section id="mine" hidden></section>
 <section class="stay"><div><h2>The tool travels. Your file stays put.</h2><p>Many online tools send your file to their own computers first. You have to trust them to keep it safe and to delete it. Here there is no upload step at all. Your browser is also told to block sending anything to any other website.</p><a class="btn" href="${R}privacy/">See how to check this yourself</a></div>

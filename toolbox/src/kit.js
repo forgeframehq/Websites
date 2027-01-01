@@ -62,6 +62,13 @@ export const pos = (x, what = 'That value') => x > 0 ? x : fail(`${what} must be
 export const gcd = (a, b) => { while (b) [a, b] = [b, a % b]; return a < 0 ? -a : a; };
 export const big0 = (x, what = 'The number') => { const c = String(x).replace(/[,_\s]/g, ''); if (!/^-?\d+$/.test(c)) fail(what + ' must be a whole number.'); return BigInt(c); };
 
+// What a visitor typed, checked before the tool runs: returns nothing, or stops with a message that names the field.
+export const check = (fields, v) => { for (const f of fields) { const x = v[f.id];
+  if (f.k === 'num' && !(f.optional && x === '')) { if (typeof x !== 'number' || Number.isNaN(x)) fail(`Type a number in “${f.label}”.`); const lo = f.min ?? -Infinity, hi = f.max ?? Infinity; if (x < lo || x > hi) fail(hi === Infinity ? `“${f.label}” must be ${lo.toLocaleString('en-US')} or more.` : lo === -Infinity ? `“${f.label}” must be ${hi.toLocaleString('en-US')} or less.` : `“${f.label}” must be from ${lo.toLocaleString('en-US')} to ${hi.toLocaleString('en-US')}.`); }
+  if (f.k === 'date' && !x && !f.optional) fail(`Choose a date in “${f.label}”.`);
+  if (f.k === 'time' && !x && !f.optional) fail(`Choose a time in “${f.label}”.`); } };
+export const NONE = 'Nothing came out of that. Check what you typed.';
+
 // ---- text ----
 export const lines = (x) => x.replace(/\r\n?/g, '\n').split('\n');
 export const words = (x) => x.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) || [];
@@ -87,8 +94,8 @@ export const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i-
 // ---- dates (date fields arrive as YYYY-MM-DD; worked out in UTC so no clock change can shift a day) ----
 export const D = (x) => { const d = new Date(x + 'T00:00:00Z'); if (isNaN(d)) fail('Choose a valid date.'); return d; };
 export const DAY = 864e5;
-export const fmtD = (d) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-export const iso = (d) => d.toISOString().slice(0, 10);
+export const fmtD = (d) => isNaN(d) ? fail('That date is too far away to work out.') : d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+export const iso = (d) => isNaN(d) ? fail('That date is too far away to work out.') : d.toISOString().slice(0, 10);
 export const today = () => { const d = new Date(); return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); };
 export const hms = (sec) => { const g = sec < 0 ? '-' : ''; sec = Math.round(Math.abs(sec)); return g + [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60].map((x) => String(x).padStart(2, '0')).join(':'); };
 export const unhms = (x) => { const p = String(x).trim().split(':').map(Number); if (!p.length || p.length > 3 || p.some((y) => Number.isNaN(y) || y < 0)) fail('Write times like 1:23:45 or 23:45.'); return p.reduce((a, b) => a * 60 + b, 0); };

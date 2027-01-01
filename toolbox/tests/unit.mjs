@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 const only = process.argv[2];
 const dir = new URL('../src/tools/', import.meta.url);
-export const flat = (r) => { const f = (q) => q == null ? '' : Array.isArray(q) ? q.map(f).join('\n') : typeof q !== 'object' ? String(q) : q.t === 'kv' ? q.rows.map((x) => x.join(': ')).join('\n') : q.t === 'table' ? [q.head, ...q.rows].map((x) => x.join('\t')).join('\n') : q.t === 'code' ? q.text : q.t === 'big' ? q.v + ' ' + q.label : q.t === 'css' ? q.code : q.html ?? q.svg ?? q.m ?? (q.blob ? `[file ${q.name}]` : ''); return f(r); };
+import { flat } from './flat.mjs';
 let ok = 0, skip = 0, bad = 0, total = 0; const seen = new Map(), names = new Map();
 for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) {
   const list = (await import(new URL(f, dir))).default;

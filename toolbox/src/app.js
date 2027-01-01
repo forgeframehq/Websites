@@ -1,5 +1,5 @@
 import { mount, toast, copy, icons, saver } from './ui.js';
-import { CATS } from './site.js';
+import { CATS, TEXTS, ALIAS as alias, BEST } from './site.js';
 import * as P from './pages.js';
 const LOAD = {
   text: () => import('./tools/text.js'), math: () => import('./tools/math.js'), codes: () => import('./tools/codes.js'), security: () => import('./tools/security.js'), dev: () => import('./tools/dev.js'), data: () => import('./tools/data.js'), money: () => import('./tools/money.js'), units: () => import('./tools/units.js'), time: () => import('./tools/time.js'), health: () => import('./tools/health.js'), home: () => import('./tools/home.js'), science: () => import('./tools/science.js'), design: () => import('./tools/design.js'), image: () => import('./tools/image.js'), pdf: () => import('./tools/pdf.js'), media: () => import('./tools/media.js'), social: () => import('./tools/social.js'), work: () => import('./tools/work.js'), fun: () => import('./tools/fun.js'), device: () => import('./tools/device.js'),
@@ -10,7 +10,7 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? 
 const ICONS = JSON.parse($('#icons').textContent); icons(ICONS);
 
 // ---- list of tools, fetched when first needed ----
-let M; const index = async () => { if (M) return M; const a = await (await fetch(new URL('../tools.json', import.meta.url))).json(); const tools = a.map(([slug, name, desc, cat, k, files, note]) => ({ slug, name, desc, cat, k, files, note })); return (M = { tools, by: Object.fromEntries(tools.map((t) => [t.slug, t])), icons: ICONS }); };
+let M; const index = async () => { if (M) return M; const a = await (await fetch(new URL('../tools.json', import.meta.url))).json(); const tools = a.map(([slug, name, desc, cat, k, files, note, multi, text]) => ({ slug, name, desc, cat, k, files, note, multi, text })); return (M = { tools, by: Object.fromEntries(tools.map((t) => [t.slug, t])), icons: ICONS }); };
 const words = (x) => x.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const SAME = { colour: 'color', color: 'colour', photo: 'image', picture: 'image', jpeg: 'jpg', docx: 'word', cv: 'resume', resume: 'cv', weight: 'bmi', combine: 'merge', join: 'merge', cut: 'trim', shrink: 'compress', reduce: 'compress', smaller: 'compress', excel: 'xlsx', grey: 'black', translate: 'converter', compress: 'compressor', resize: 'resizer', vat: 'tax', gst: 'tax' };
 function search(tools, q) {
@@ -32,14 +32,31 @@ async function find() {
 // ---- carry a file from the home page to a tool ----
 const db = () => new Promise((ok, no) => { const r = indexedDB.open('pass', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); r.onerror = no; });
 let held = null;
-async function pass(f) { held = f; if (ONE) return; try { const d = await db(); await new Promise((ok, no) => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').put({ f, at: Date.now() }, 'x'); t.oncomplete = ok; t.onerror = no; }); } catch { /* they can choose it again */ } }
-async function taken() { if (held) { const f = held; held = null; return f; } if (ONE || !store.get('passing')) return null; store.set('passing', null); try { const d = await db(); return await new Promise((ok) => { const t = d.transaction('f', 'readwrite'), s = t.objectStore('f'), r = s.get('x'); r.onsuccess = () => { s.delete('x'); ok(r.result && Date.now() - r.result.at < 60000 ? r.result.f : null); }; r.onerror = () => ok(null); }); } catch { return null; } }
-const fits = (t, f) => { const e = '.' + (f.name.split('.').pop() || '').toLowerCase(); if (t.files === undefined || t.files === 0) return false; const a = String(t.files).split(',').map((x) => x.trim()).filter(Boolean); return a.length ? a.some((x) => x === e || (x.endsWith('/*') ? f.type.startsWith(x.slice(0, -1)) : x === f.type)) : null; };
-async function suggest(f) {
-  const m = await index(), yes = m.tools.filter((t) => fits(t, f)), any = m.tools.filter((t) => fits(t, f) === null), best = ['image-compressor', 'image-resizer', 'crop-image', 'image-converter', 'remove-exif', 'compress-pdf', 'merge-pdf', 'split-pdf', 'pdf-to-jpg', 'video-compressor', 'video-to-mp3', 'audio-converter', 'csv-viewer', 'excel-viewer', 'word-to-pdf', 'zip-opener'];
-  const own = (t) => String(t.files).split(',').includes('.' + f.name.split('.').pop().toLowerCase()) ? 0 : 1; yes.sort((a, b) => (best.includes(a.slug) ? best.indexOf(a.slug) - 50 : own(a)) - (best.includes(b.slug) ? best.indexOf(b.slug) - 50 : own(b)));
-  const d = sheet('What you can do', `<div class="shead"><h2>${esc(f.name)}</h2><button type="button" class="ic" aria-label="Close">${ICONS.x}</button></div><div class="list hits">${[...yes.slice(0, 40), ...any].map(item).join('')}</div>`); $('button', d).onclick = () => d.close(); await pass(f); d.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => store.set('passing', 1)));
+const box = async (mode, fn) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('f', mode), r = fn(t.objectStore('f')); t.oncomplete = () => ok(r?.result); t.onerror = no; }); };
+async function pass(f) { held = f; if (ONE) return; try { await box('readwrite', (s) => s.put(f, 'x')); store.set('passing', Date.now()); } catch { /* they can choose it again */ } }
+async function taken() {
+  if (held || ONE) { const f = held; held = null; return f || []; } const at = store.get('passing'); if (!at) return []; store.set('passing', null);
+  try { const f = await box('readonly', (s) => s.get('x')); await box('readwrite', (s) => s.clear()); return Date.now() - at < 60000 && f || []; } catch { return []; }
 }
+const go = (slug) => { if (ONE) location.hash = slug; else location.href = `${R}${slug}/`; };
+const size = (b) => b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : b < 1e9 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e9).toFixed(2)} GB`;
+const ext = (f) => (/\.([^.]+)$/.exec(f.name)?.[1] || '').toLowerCase();
+// 2: made for this kind of file, 1: takes any file, 0: no
+const fits = (t, f) => { if (t.files === 0) return 0; if (t.files === '') return 1; return t.files.split(',').some((x) => x === '.' + ext(f) || x === f.type || (x.endsWith('/*') && f.type.startsWith(x.slice(0, -1)))) ? 2 : 0; };
+async function matches(files) {
+  const el = $('#matches'), f = files[0], m = await index(), many = files.length > 1, own = new Map(), any = [];
+  for (const t of m.tools) { const k = Math.min(...files.map((x) => fits(t, x))); if (many && !t.multi) continue; if (k === 2) own.set(t.slug, t); else if (k === 1) any.push(t); }
+  if (!many) for (const s of (TEXTS[alias[ext(f)] || ext(f)] ?? (f.type.startsWith('text/') ? TEXTS.txt : '')).split(' ')) if (m.by[s]) own.set(s, m.by[s]);
+  const first = ['file-type-checker', 'zip-maker', 'encrypt-file', 'file-hash-checker']; any.sort((x, y) => (first.indexOf(y.slug) < 0 ? 0 : 9 - first.indexOf(y.slug)) - (first.indexOf(x.slug) < 0 ? 0 : 9 - first.indexOf(x.slug)));
+  const a = [...own.values()], top = [...(TEXTS[alias[ext(f)] || ext(f)] || '').split(' '), ...BEST].filter((s) => own.has(s)).slice(0, 8).map((s) => own.get(s)), rest = a.filter((t) => !top.includes(t)), sec = (h, l) => l.length ? `<section><h2>${h}</h2><div class="list">${l.map(item).join('')}</div></section>` : '', n = a.length + any.length;
+  const pic = !many && /^image\/(png|jpeg|webp|gif|svg\+xml|avif|bmp)$/.test(f.type) ? URL.createObjectURL(f) : '';
+  el.innerHTML = `<div class="thefile">${pic ? '<img alt="">' : `<span class="ext">${esc(ext(f).slice(0, 4).toUpperCase() || '?')}</span>`}<div><b>${esc(many ? `${files.length} files` : f.name)}</b><span>${size(files.reduce((x, y) => x + y.size, 0))}. ${n} tools work on ${many ? 'these together' : 'it'}.</span></div></div>${a.length ? '' : `<p class="note1">${many ? 'No tool is made for these files together. Choose one file to see more.' : 'No tool is made for this kind of file, but these work on any file.'}</p>`}${rest.length > 8 ? '<label class="fld filter"><span>Narrow this list</span><input class="inp" type="search" id="narrow"></label>' : ''}${sec(rest.length || any.length ? 'Start here' : 'Tools', top)}${Object.entries(CATS).map(([k, c]) => sec(`More in ${c[1][0] === c[1][0].toUpperCase() && /^(PDF|CSS)/.test(c[1]) ? c[1] : c[1][0].toLowerCase() + c[1].slice(1)}`, rest.filter((t) => t.cat === k))).join('')}${sec('Works on any file', any)}`;
+  if (pic) { const i = $('img', el); i.src = pic; i.onload = i.onerror = () => URL.revokeObjectURL(pic); i.onerror = () => i.remove(); }
+  el.onclick = async (e) => { const t = e.target.closest('a.item'); if (!t || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); e.stopPropagation(); const s = t.getAttribute('href').replace(/^[./]+/, '').replace(/\/$/, ''); await pass(files); go(s); };
+  const nr = $('#narrow', el); if (nr) nr.oninput = () => { const w = words(nr.value); el.querySelectorAll('section').forEach((x) => { let k = 0; x.querySelectorAll('.item').forEach((i) => { const t = i.textContent.toLowerCase(); i.hidden = !w.every((y) => t.includes(y)); if (!i.hidden) k++; }); x.hidden = !k; }); };
+  $('.filestart').classList.add('has'); $('.filestart .drop b span').textContent = 'Choose another file'; $('.thefile', el).scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+async function suggest(list) { const a = [...list]; if (!a.length) return; if ($('#matches')) return matches(a); await pass(a); go('start-with-a-file'); }
 
 // ---- pages ----
 let leave = () => {};
@@ -47,13 +64,18 @@ async function start() {
   const el = $('#tool'); leave(); leave = () => {};
   if (el) {
     const { tool: slug, cat } = el.dataset; store.set('recent', [slug, ...store.get('recent', []).filter((x) => x !== slug)].slice(0, 12));
-    try { const q = (await LOAD[cat]()).default.find((x) => x.slug === slug), f = await taken(); leave = mount(el, q, cat, f ? [f] : []) || leave; } catch (e) { console.error(e); el.innerHTML = '<p class="error" role="alert">This tool could not load. Check your connection, then reload the page.</p>'; }
+    try { const q = (await LOAD[cat]()).default.find((x) => x.slug === slug), f = await taken(); leave = mount(el, q, cat, f) || leave; } catch (e) { console.error(e); el.innerHTML = '<p class="error" role="alert">This tool could not load. Check your connection, then reload the page.</p>'; }
   }
   const sv = $('[data-save]'); if (sv) { const d = () => { const on = store.get('fav', []).includes(sv.dataset.save); sv.setAttribute('aria-pressed', on); sv.setAttribute('aria-label', on ? 'Remove from saved tools' : 'Save this tool'); }; d(); sv.onclick = () => { const a = store.get('fav', []), on = a.includes(sv.dataset.save); store.set('fav', on ? a.filter((x) => x !== sv.dataset.save) : [sv.dataset.save, ...a]); d(); toast(on ? 'Removed from saved tools' : 'Saved. Find it under the star'); }; }
   const mine = $('#mine'); if (mine) { const fav = store.get('fav', []), rec = store.get('recent', []).filter((x) => !fav.includes(x)).slice(0, mine.dataset.all !== undefined ? 12 : 6); if (fav.length || rec.length) { const m = await index(), L = (h, a) => a.length ? `<h2>${h}</h2><div class="list">${a.map((s) => m.by[s]).filter(Boolean).map(item).join('')}</div>` : ''; mine.innerHTML = L('Saved', fav) + L('Opened lately', rec); mine.hidden = false; } else if (mine.dataset.all !== undefined) { mine.innerHTML = '<p class="empty">Nothing here yet. Tap the star on any tool to keep it here.</p><p class="btns"><button type="button" class="btn main" data-find>Find a tool</button></p>'; } }
   const fl = $('[data-filter]'); if (fl) fl.oninput = () => { const w = words(fl.value); let k = 0; document.querySelectorAll('#list .item').forEach((a) => { const t = a.textContent.toLowerCase(), ok = w.every((x) => t.includes(x)); a.hidden = !ok; if (ok) k++; }); $('#none').hidden = k > 0; };
-  const sg = $('[data-suggest]'); if (sg) { const z = sg.closest('.drop'); sg.onchange = () => { if (sg.files[0]) suggest(sg.files[0]); sg.value = ''; }; z.ondragover = (e) => { e.preventDefault(); z.classList.add('over'); }; z.ondragleave = () => z.classList.remove('over'); z.ondrop = (e) => { e.preventDefault(); z.classList.remove('over'); if (e.dataTransfer.files[0]) suggest(e.dataTransfer.files[0]); }; }
+  const sg = $('[data-suggest]'); if (sg) { sg.onchange = () => { const a = [...sg.files]; sg.value = ''; suggest(a); }; if ($('#matches')) { const f = await taken(); if (f.length) matches(f); } }
+  document.querySelectorAll('.dock a').forEach((a) => a.toggleAttribute('aria-current', a.pathname === location.pathname && !ONE));
 }
+// A file dropped anywhere outside a tool starts the same way
+addEventListener('dragover', (e) => { if (!$('#tool') && e.dataTransfer?.types.includes('Files')) { e.preventDefault(); document.body.classList.add('dropping'); } });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+addEventListener('drop', (e) => { document.body.classList.remove('dropping'); if (!$('#tool') && e.dataTransfer?.files.length) { e.preventDefault(); suggest(e.dataTransfer.files); } });
 document.addEventListener('click', (e) => {
   const c = e.target.closest('[data-copy]'); if (c) return copy(c.dataset.copy);
   if (e.target.closest('[data-find]')) return find();
@@ -64,7 +86,7 @@ addEventListener('keydown', (e) => { if ((e.key === 'k' && (e.ctrlKey || e.metaK
 const kb = $('.find kbd'); if (kb) kb.textContent = /Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
 async function route() {
   const m = await index(), s = location.hash.slice(1), cat = Object.entries(CATS).find(([, c]) => c[0] === s)?.[0]; const t = m.by[s];
-  const html = !s || s === 'home' ? P.home(m, '') : t ? P.tool(m, '', t) : cat ? P.category(m, '', cat) : s === 'saved' ? P.saved() : s === 'all' ? P.all(m, '') : s === 'privacy' ? P.privacy() : s === 'about' ? P.about(m) : s === 'licences' ? `<section class="doc prose">${$('#lic').innerHTML}</section>` : s === 'main' ? null : P.notFound(m, '');
+  const html = !s || s === 'home' ? P.home(m, '') : t ? P.tool(m, '', t) : cat ? P.category(m, '', cat) : s === 'start-with-a-file' ? P.fileStart(m) : s === 'saved' ? P.saved() : s === 'all' ? P.all(m, '') : s === 'privacy' ? P.privacy() : s === 'about' ? P.about(m) : s === 'licences' ? `<section class="doc prose">${$('#lic').innerHTML}</section>` : s === 'main' ? null : P.notFound(m, '');
   if (html === null) return; $('#main').innerHTML = html; scrollTo(0, 0); start();
 }
 if (ONE) { addEventListener('hashchange', route); route(); window.claude?.use?.('downloads').then((d) => d && saver(d), () => {}); } else { start(); if ('serviceWorker' in navigator) {

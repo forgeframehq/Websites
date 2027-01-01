@@ -1,5 +1,5 @@
 // Draws one tool: its fields, its results, and the buttons around them.
-import { Oops, bytes, toCSV } from './kit.js';
+import { Oops, check, NONE, bytes, toCSV } from './kit.js';
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
 const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let I = {}; export const icons = (x) => { I = x; };
@@ -97,9 +97,9 @@ export function mount(el, q, cat, given = []) {
   const st = $('<p class="status" role="status" hidden></p>'), say = (m) => { st.textContent = m; st.hidden = !m; };
   const exec = async () => {
     const k = ++run; if (!ready()) { out.replaceChildren(); say(''); return; }
-    const bad = q.fields.find((f) => f.k === 'num' && !f.optional && Number.isNaN(v[f.id])); el.dataset.busy = 1;
+    el.dataset.busy = 1;
     const slow = setTimeout(() => k === run && say('Working…'), 400);
-    try { if (bad) throw new Oops(`Type a number in “${bad.label}”.`); const r = await q.run({ ...v }, (m) => k === run && say(m)); if (k !== run) return; await render(out, r); delete el.dataset.fail; }
+    try { check(q.fields, v); const r = await q.run({ ...v }, (m) => k === run && say(m)); if (k !== run) return; await render(out, r); if (!out.textContent.trim() && !out.querySelector('img,svg,canvas,video,audio')) throw new Oops(q.fields.some((f) => ['area', 'line'].includes(f.k) && !String(v[f.id]).trim()) ? 'Type or paste something above to start.' : NONE); delete el.dataset.fail; }
     catch (e) { if (k !== run) return; if (!(e instanceof Oops)) console.error(e); el.dataset.fail = e instanceof Oops ? 'told' : 'crash'; out.replaceChildren($(`<p class="error" role="alert">${I.alert || ''}<span>${esc(e instanceof Oops ? e.message : 'That did not work. Check what you typed or try another file.')}</span></p>`)); }
     finally { clearTimeout(slow); if (k === run) { say(''); delete el.dataset.busy; goB && (goB.disabled = false); el.dataset.runs = +(el.dataset.runs || 0) + 1; } }
   };
@@ -107,12 +107,13 @@ export function mount(el, q, cat, given = []) {
   const change = (now) => { boxes.forEach((b) => b.last !== v[b.of] && b.e.picture(b.last = v[b.of])); if (goB) { goB.disabled = !ready(); return; } clearTimeout(tm); tm = setTimeout(exec, now ? 0 : fs.length ? 350 : 120); };
   const form = $('<form class="card fields"></form>'); form.onsubmit = (e) => { e.preventDefault(); if (go) { if (goB && !goB.disabled) goB.click(); } else exec(); };
   let pair = null; for (const f of q.fields) { const e = field(f, v, change, (x, s) => fileField(x, s, first)); if (f.k === 'box') boxes.push({ e, of: f.of }); const sm = ['num', 'line', 'date', 'time', 'col'].includes(f.k) || (f.k === 'sel' && e.classList.contains('fld')); if (sm) { if (!pair) form.append(pair = $('<div class="pairs"></div>')); pair.append(e); } else { pair = null; form.append(e); } }
-  if (go) { goB = btn(go, () => { goB.disabled = true; exec(); }, 'main wide'); goB.type = 'button'; if (need.length) goB.disabled = true; form.append(goB); }
+  if (go) { goB = btn(go, () => { goB.disabled = true; exec().then(() => { if (out.getBoundingClientRect().top > innerHeight - 120) out.scrollIntoView({ block: 'nearest' }); }); }, 'main wide'); goB.type = 'button'; if (need.length) goB.disabled = true; form.append(goB); }
   if (q.again) form.append(btn(q.again, exec, 'main wide'));
-  if (form.childElementCount) el.append(form); el.append(st, out);
+  el.classList.add('split'); if (form.childElementCount) el.append(form); const side = $('<div class="side"></div>'); side.append(st, out, $(`<p class="hint">${need.length ? `Your result will show here.` : 'Your result shows here.'}</p>`)); el.append(side);
   // drop anywhere on the tool
   el.ondragover = (e) => { if (first.length) { e.preventDefault(); el.classList.add('over'); } }; el.ondragleave = () => el.classList.remove('over');
   el.ondrop = (e) => { if (!first.length || !e.dataTransfer.files.length) return; e.preventDefault(); el.classList.remove('over'); (first.find((x) => x.contains(e.target)) || first.find((x) => !x.classList.contains('has')) || first[0]).add(e.dataTransfer.files); };
+  const tx = form.querySelector('textarea'); if (given.length && !first.length && tx) { given[0].size > 5e6 ? toast('That file is too long for this tool.') : given[0].text().then((x) => { tx.value = x; tx.dispatchEvent(new Event('input')); }); }
   if (given.length && first.length) first[0].add(given); else if (!go && !need.length) exec();
   el.dataset.ready = 1; return () => {};
 }

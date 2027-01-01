@@ -1,7 +1,7 @@
 // Access check of the pages that are not tools, in dark and light, on a phone and a computer.
 import fs from 'node:fs'; import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs'; import { serve } from './serve.mjs';
-const s = await serve('dist'), b = await chromium.launch(), axe = fs.readFileSync('node_modules/axe-core/axe.min.js', 'utf8'); let bad = 0;
-for (const u of ['', 'pdf-tools/', 'all/', 'privacy/', 'about/', 'saved/', 'licences/', 'merge-pdf/', 'mortgage-calculator/', 'word-counter/']) for (const th of ['dark', 'light']) for (const w of [360, 1280]) {
+const s = await serve(process.env.SITE || 'dist'), b = await chromium.launch(), axe = fs.readFileSync('node_modules/axe-core/axe.min.js', 'utf8'); let bad = 0;
+for (const u of ['', 'pdf-tools/', 'all/', 'start-with-a-file/', 'privacy/', 'about/', 'saved/', 'licences/', 'merge-pdf/', 'mortgage-calculator/', 'word-counter/']) for (const th of ['dark', 'light']) for (const w of [360, 1280]) {
   const p = await b.newPage({ viewport: { width: w, height: 800 } }); p.on('pageerror', (e) => { bad++; console.log(u, e.message); }); await p.addInitScript((t) => localStorage.setItem('theme', t), th); await p.goto(s.url + u); await p.waitForTimeout(400); await p.evaluate(axe);
   const r = await p.evaluate(async () => ({ t: document.documentElement.dataset.theme, w: document.documentElement.scrollWidth - innerWidth, v: (await axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] })).violations.map((x) => `${x.id} ${x.nodes.length}x ${x.nodes[0].target} ${x.nodes[0].any[0]?.message || ''}`) })); if (r.t !== th) r.v.push('theme not applied'); if (r.w > 0) r.v.push('too wide by ' + r.w); if (r.v.length) { bad++; console.log(u || 'home', th, w, r.v.join('\n   ')); } await p.close(); }
 await b.close(); s.close(); console.log(bad ? `${bad} problems` : 'All pages pass.'); process.exit(bad ? 1 : 0);

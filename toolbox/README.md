@@ -7,15 +7,29 @@ npm install
 npm run build          # dist/: one page per tool, ready for any static host
 npm test               # 945 tools checked in Node, most against a known answer
 npm run test:browser   # every tool used in Chromium under the real security rules
+npm run test:fuzz      # every tool given empty, huge, negative and odd input
+npm run test:start     # "Start with a file" with 14 kinds of file
 node tests/pages.mjs   # access checks on the other pages, dark and light
 node build.mjs preview # preview/: the whole site as one page, for a private preview
 ```
 
-The browser test needs Playwright, ffmpeg and a Python with `pillow-heif` (set `HEIC_PY` to it). Limit it with `node tests/browser.mjs pdf,merge-pdf`. It fails if any tool sends a request to another site, or sends anything but a plain GET.
+The browser test needs Playwright, ffmpeg and a Python with `pillow-heif` (set `HEIC_PY` to it). Limit it with `node tests/browser.mjs pdf,merge-pdf`. `WIDTH=360` or `WIDTH=1366` sets the screen, `VIDEO=v.mov AUDIO=a.flac` the sample files, `SITE=preview` the preview build. It fails if any tool sends a request to another site, or sends anything but a plain GET.
 
 ## Hosting
 
-Cloudflare Pages: root directory `toolbox`, build command `npm run build`, output `dist`. The `_headers` file carries the security rules, including the one that stops pages sending data to other sites. A host that ignores `_headers` loses that protection, and the privacy page would then be wrong. Set the real address in `src/site.js` first, because the sitemap uses it.
+Cloudflare Workers, as plain files with no server code. In the dashboard: Workers & Pages, Create application, GitHub, pick this repository, then
+
+| Setting | Value |
+| --- | --- |
+| Name | `toolbox` (must match `wrangler.jsonc`) |
+| Production branch | `main` |
+| Build command | `npm run build` |
+| Deploy command | `npx wrangler deploy` |
+| Root directory (Path) | `toolbox` |
+
+Every push to `main` then goes live. `dist/_headers` carries the security rules, including the one that stops pages sending data to other sites. A host that ignores `_headers` loses that protection, and the privacy page would then be wrong.
+
+When the site has its final address, set `url` in `src/site.js`. Until then there is no sitemap and every page carries `noindex`, so search engines do not list it under a working name.
 
 ## Adding a tool
 

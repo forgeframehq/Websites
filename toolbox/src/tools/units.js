@@ -1,8 +1,10 @@
 import { T, t, s, n, pick, kv, table, N, lines, fail, pos, int } from '../kit.js';
+// Seven figures that matter, however small the answer is
+const U = (x) => x === 0 ? '0' : Math.abs(x) < 1e-6 ? String(+x.toPrecision(7)).replace('e-', ' × 10^-') : N(x, Math.abs(x) < 1 ? Math.min(20, 6 - Math.floor(Math.log10(Math.abs(x)))) : 6);
 // One converter per quantity. u: [name, size in the base unit]. Sizes are exact where a definition exists.
 const u = (slug, name, desc, units, from, to, val, x, note, o = {}) => T(slug, name, desc, [n('a', 'Amount', val), pick('f', 'From', units.map((q) => q[0]), from), pick('g', 'To', units.map((q) => q[0]), to)], (v) => {
   const k = (q) => units.find((y) => y[0] === q)[1], b = v.a * k(v.f);
-  return [{ t: 'big', v: `${N(b / k(v.g), 6)} ${v.g}`, label: `${N(v.a, 6)} ${v.f}` }, table(['Unit', 'Amount'], units.filter((q) => q[0] !== v.f).map(([q, z]) => [q, N(b / z, 6)]))];
+  return [{ t: 'big', v: `${U(b / k(v.g))} ${v.g}`, label: `${U(v.a)} ${v.f}` }, table(['Unit', 'Amount'], units.filter((q) => q[0] !== v.f).map(([q, z]) => [q, U(b / z)]))];
 }, { x, note, ...o });
 const IN = 0.0254, LB = 0.45359237, G = 9.80665, GAL = 0.003785411784, IG = 0.00454609;
 const size = (slug, name, desc, head, rows, x, note) => T(slug, name, desc, [s('q', 'Find a size (any column)', '')], (v) => { const r = rows.filter((z) => !v.q.trim() || z.some((c) => String(c).toLowerCase() === v.q.trim().toLowerCase())); return r.length ? table(head, r, slug + '.csv') : 'That size is not in the chart.'; }, { x, note });

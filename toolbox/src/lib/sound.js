@@ -17,13 +17,16 @@ export const peak = (s) => { let m = 0; for (const c of s.ch) for (const x of c)
 export function stretch(s, k) { const W = Math.round(s.rate * 0.08), H = W >> 1, S = Math.round(s.rate * 0.015), n = s.ch[0].length, N = Math.max(1, Math.round(n * k)), m = s.ch[0], o = s.ch.map(() => new Float32Array(N + W)), w = Float32Array.from({ length: W }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / W)); let prev = 0; for (let t = 0; t < N; t += H) { let p = Math.round(t / k), best = -Infinity, at = p; if (t) { const ref = prev + H; for (let d = -S; d <= S; d += 8) { let c = 0; for (let i = 0; i < H; i += 16) c += (m[ref + i] || 0) * (m[p + d + i] || 0); if (c > best) { best = c; at = p + d; } } p = Math.max(0, at); } s.ch.forEach((c, j) => { for (let i = 0; i < W; i++) o[j][t + i] += (c[p + i] || 0) * (t || i >= H ? w[i] : 1); }); prev = p; } return { rate: s.rate, ch: o.map((c) => c.slice(0, N)) }; }
 export const faster = (s, k) => ({ rate: s.rate, ch: s.ch.map((c) => { const o = new Float32Array(Math.max(1, Math.floor(c.length / k))); for (let i = 0; i < o.length; i++) { const p = i * k, a = p | 0; o[i] = c[a] + ((c[a + 1] ?? c[a]) - c[a]) * (p - a); } return o; }) });
 export async function input(f) { if (!f) fail('Choose a file first.'); const m = await import('mediabunny'), i = new m.Input({ source: new m.BlobSource(f), formats: m.ALL_FORMATS }); if (!(await i.canRead().catch(() => false))) fail(`"${f.name}" is not a video or sound file this browser can open.`); return [m, i]; }
+const CANT = (c) => c === 'hevc' ? 'This video uses HEVC, the format iPhones record in, and this browser cannot open it. Try the phone that made it, or Safari or Edge.' : 'This browser cannot open the picture part of that video. Try another browser.';
+export const seen = async (t) => { if (!t) fail('There is no video in that file.'); if (!(await t.canDecode())) fail(CANT(t.codec)); return t; };
 // Re-saves a video with changes. o: mediabunny conversion options, fmt: mp4 | webm | mov | mkv
 export async function convert(f, fmt, o = {}, say, tag = 'new') {
   if (!('VideoEncoder' in window)) fail('This browser cannot edit video yet. Try a current Chrome, Edge, Safari or Firefox.');
   const [m, input1] = await input(f), F = { mp4: m.Mp4OutputFormat, webm: m.WebMOutputFormat, mov: m.MovOutputFormat, mkv: m.MkvOutputFormat }[fmt], out = new m.Output({ format: new F(), target: new m.BufferTarget() });
-  const vt = await input1.getPrimaryVideoTrack(); if (!vt) fail('There is no video in that file.');
+  const vt = await input1.getPrimaryVideoTrack(); if (!vt) fail('There is no video in that file.'); const can = await vt.canDecode(); if (!can && (o.video || o.trim || fmt === 'webm')) fail(CANT(vt.codec));
   const old = /mp4|mov/.test(fmt), v = { ...(typeof o.video === 'object' ? o.video : {}) }, a = { ...(o.audio || {}) };
-  if (old && await m.canEncodeVideo('avc')) v.codec ??= 'avc'; if (old && !a.discard && await m.canEncodeAudio('aac')) a.codec ??= 'aac';
+  if (old && !a.discard && !(await m.canEncodeAudio('aac'))) (await import('@mediabunny/aac-encoder')).registerAacEncoder();
+  if (old && can && await m.canEncodeVideo('avc')) v.codec ??= 'avc'; if (old && !a.discard && await m.canEncodeAudio('aac')) a.codec ??= 'aac';
   const c = await m.Conversion.init({ input: input1, output: out, tracks: 'primary', video: v, audio: a, trim: o.trim, showWarnings: false });
   if (!c.isValid || c.discardedTracks.some((q) => q.track === vt)) fail('This browser cannot save that video in this format. Try another format.');
   c.onProgress = (p) => say?.(`Working… ${Math.round(p * 100)}%`); await c.execute();

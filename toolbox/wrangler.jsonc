@@ -1,0 +1,6 @@
+{
+  // Cloudflare serves the finished pages in dist/. There is no server code.
+  "name": "toolbox",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" }
+}

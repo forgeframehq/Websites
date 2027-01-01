@@ -2,7 +2,7 @@
 // node build.mjs preview    -> preview/  the same site as a single page, for a private preview
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { createHash } from 'node:crypto';
 import * as esbuild from 'esbuild';
-import { SITE, CATS } from './src/site.js'; import * as P from './src/pages.js';
+import { SITE, CATS, BEST, TEXTS, POPULAR } from './src/site.js'; import * as P from './src/pages.js';
 const ONE = process.argv[2] === 'preview', OUT = ONE ? 'preview' : 'dist', esc = P.esc;
 fs.rmSync(OUT, { recursive: true, force: true }); for (const d of ['js', 'lib']) fs.mkdirSync(`${OUT}/${d}`, { recursive: true });
 const put = (f, x) => { f = `${OUT}/${f}`; fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, x); };
@@ -10,14 +10,16 @@ const nm = (p) => 'node_modules/' + p, cp = (a, b) => fs.cpSync(nm(a), `${OUT}/l
 
 // what each tool is
 const tools = [];
-for (const k of Object.keys(CATS)) for (const t of (await import(`./src/tools/${k}.js`)).default) { const f = t.fields.filter((x) => x.k === 'file'); tools.push({ slug: t.slug, name: t.name, desc: t.desc, cat: k, k: t.k || '', note: t.note || '', files: f.length ? (f[0].accept || '') : 0, optional: f.length && f.every((x) => x.optional) }); }
-const taken = new Set(['saved', 'all', 'privacy', 'about', 'licences', 'js', 'lib', 'home', 'main', ...Object.values(CATS).map((c) => c[0])]);
+for (const k of Object.keys(CATS)) for (const t of (await import(`./src/tools/${k}.js`)).default) { const f = t.fields.filter((x) => x.k === 'file'); tools.push({ slug: t.slug, name: t.name, desc: t.desc, cat: k, k: t.k || '', note: t.note || '', files: f.length ? (f[0].accept || '').replace(/^\*\/\*$/, '') : 0, multi: f[0]?.multi ? 1 : 0, text: !f.length && !t.ui && t.fields.some((x) => x.k === 'area') ? 1 : 0 }); }
+const taken = new Set(['saved', 'all', 'privacy', 'about', 'licences', 'start-with-a-file', 'js', 'lib', 'home', 'main', ...Object.values(CATS).map((c) => c[0])]);
 for (const t of tools) if (taken.has(t.slug)) throw new Error('address used twice: ' + t.slug); else taken.add(t.slug);
+
+for (const x of [...BEST, ...POPULAR, ...Object.values(TEXTS).flatMap((y) => y.split(' '))]) if (!tools.some((t) => t.slug === x)) throw new Error('site.js names a tool that does not exist: ' + x);
 
 // pictures for buttons
 const lu = (n) => fs.readFileSync(nm(`lucide-static/icons/${n}.svg`), 'utf8').replace(/<!--[\s\S]*?-->/g, '').replace(/\s*class="[^"]*"/, '').replace(/\s*\n\s*/g, ' ').replace('<svg', '<svg aria-hidden="true"').replace(' xmlns="http://www.w3.org/2000/svg"', '').trim();
 const icons = { logo: '<svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="currentColor"><path d="M9 7V5.5A3.5 3.5 0 0 1 12.5 2h3A3.5 3.5 0 0 1 19 5.5V7h5a3 3 0 0 1 3 3v5H1v-5a3 3 0 0 1 3-3h5zm2.5 0h5V5.5a1 1 0 0 0-1-1h-3a1 1 0 0 0-1 1V7zM1 17h9v3h8v-3h9v6a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3v-6z"/></svg>' };
-for (const [k, n] of Object.entries({ search: 'search', star: 'star', sun: 'sun-moon', upload: 'upload', download: 'download', copy: 'copy', share: 'share-2', printer: 'printer', x: 'x', up: 'arrow-up', down: 'arrow-down', alert: 'circle-alert', 'shield-check': 'shield-check' })) icons[k] = lu(n); 
+for (const [k, n] of Object.entries({ house: 'house', 'file-search': 'file-search', search: 'search', star: 'star', sun: 'sun-moon', upload: 'upload', download: 'download', copy: 'copy', share: 'share-2', printer: 'printer', x: 'x', up: 'arrow-up', down: 'arrow-down', alert: 'circle-alert', 'shield-check': 'shield-check' })) icons[k] = lu(n); 
 const M = { tools, by: Object.fromEntries(tools.map((t) => [t.slug, t])), icons };
 const ui = JSON.stringify(Object.fromEntries(Object.entries(icons).filter(([k]) => ONE || ['search', 'upload', 'download', 'copy', 'share', 'printer', 'x', 'up', 'down', 'alert'].includes(k))));
 
@@ -34,11 +36,11 @@ cp('@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2', 'ar
 cp('pdfjs-dist/legacy/build/pdf.worker.min.mjs', 'pdfjs/pdf.worker.min.mjs'); cp('pdfjs-dist/standard_fonts', 'pdfjs/standard_fonts'); cp('pdfjs-dist/wasm', 'pdfjs/wasm'); if (!ONE) cp('pdfjs-dist/cmaps', 'pdfjs/cmaps');
 cp('tesseract.js/dist/worker.min.js', 'tesseract/worker.min.js'); for (const a of ['', '-simd', '-relaxedsimd']) cp(`tesseract.js-core/tesseract-core${a}-lstm.wasm.js`, `tesseract/tesseract-core${a}-lstm.wasm.js`); cp('@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz', 'tesseract/eng.traineddata.gz');
 
-put('tools.json', JSON.stringify(tools.map((t) => [t.slug, t.name, t.desc, t.cat, t.k, t.optional ? 0 : t.files, t.note])));
+put('tools.json', JSON.stringify(tools.map((t) => [t.slug, t.name, t.desc, t.cat, t.k, t.files, t.note, t.multi, t.text])));
 const lic = licences(); const page = ({ R = '../', title, desc, url, body, attr = '', main = '', ld = '', index = true }) => `<!doctype html>
 <html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${esc(title)}</title><meta name="description" content="${esc(desc)}">${index ? `<link rel="canonical" href="${SITE.url}${url}">` : '<meta name="robots" content="noindex">'}
-<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website"><meta property="og:url" content="${SITE.url}${url}">
+<title>${esc(title)}</title><meta name="description" content="${esc(desc)}">${index && SITE.url ? `<link rel="canonical" href="${SITE.url}${url}">` : '<meta name="robots" content="noindex">'}
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website">${SITE.url ? `<meta property="og:url" content="${SITE.url}${url}">` : ''}
 <meta name="theme-color" content="#0c0c0b"><link rel="icon" href="${R}icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="${R}icon-192.png"><link rel="manifest" href="${R}site.webmanifest">
 <script src="${R}js/theme.js?${V}"></script><link rel="stylesheet" href="${R}js/style.css?${V}"><link rel="preload" href="${R}lib/archivo.woff2" as="font" type="font/woff2" crossorigin>${ld}
 </head><body data-root="${R}"${attr}>${P.shell(M, R, body, main)}<script type="application/json" id="icons">${ui.replace(/</g, '\\u003c')}</script><script type="module" src="${R}js/app.js?${V}"></script></body></html>`;
@@ -50,11 +52,11 @@ if (ONE) {
   const ld = (o) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...o }).replace(/</g, '\\u003c')}</script>`, urls = ['/'], add = (slug, o) => { put(`${slug}/index.html`, page({ url: `/${slug}/`, ...o })); if (o.index !== false) urls.push(`/${slug}/`); };
   put('index.html', page({ R: '', title: `${SITE.name}: ${P.count(M)} free online tools, files stay on your device`, desc: `${P.count(M)} free tools for PDFs, images, video, text, code, maths and daily jobs. They run in your browser, so your files stay on your device.`, url: '/', body: P.home(M, '') }));
   for (const [k, c] of Object.entries(CATS)) add(c[0], { title: `${c[1]}: ${tools.filter((t) => t.cat === k).length} free tools | ${SITE.name}`, desc: `${c[2]} Free, with no account and no uploads.`, body: P.category(M, '../', k) });
-  for (const t of tools) add(t.slug, { title: `${t.name} | ${SITE.name}`, desc: `${t.desc} Free, in your browser, with no account.`, body: P.tool(M, '../', t), ld: ld({ '@type': 'WebApplication', name: t.name, description: t.desc, url: `${SITE.url}/${t.slug}/`, applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } }) });
+  for (const t of tools) add(t.slug, { title: `${t.name} | ${SITE.name}`, desc: `${t.desc} Free, in your browser, with no account.`, body: P.tool(M, '../', t), ld: ld({ '@type': 'WebApplication', name: t.name, description: t.desc, ...(SITE.url && { url: `${SITE.url}/${t.slug}/` }), applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any', offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } }) });
   add('all', { title: `All ${P.count(M)} tools | ${SITE.name}`, desc: 'Every tool, grouped and in order.', body: P.all(M, '../') }); add('privacy', { title: `Privacy | ${SITE.name}`, desc: 'What stays on your device, and what we can see.', body: P.privacy() }); add('about', { title: `About | ${SITE.name}`, desc: 'What these tools do, and what they do not.', body: P.about(M) });
-  add('saved', { title: `Saved tools | ${SITE.name}`, desc: 'Tools you starred.', body: P.saved(), index: false }); add('licences', { title: `Licences | ${SITE.name}`, desc: 'Open-source software used here.', body: `<section class="doc prose">${lic}</section>`, index: false });
+  add('start-with-a-file', { title: `What can I do with this file? | ${SITE.name}`, desc: 'Choose a file and see every tool that works on it. The file stays on your device.', body: P.fileStart(M) }); add('saved', { title: `Saved tools | ${SITE.name}`, desc: 'Tools you starred.', body: P.saved(), index: false }); add('licences', { title: `Licences | ${SITE.name}`, desc: 'Open-source software used here.', body: `<section class="doc prose">${lic}</section>`, index: false });
   put('404.html', page({ R: '/', title: `Not found | ${SITE.name}`, desc: 'That page is not here.', url: '/404', body: P.notFound(M, '/'), index: false }));
-  put('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${SITE.url}${u}</loc></url>`).join('\n')}\n</urlset>`); put('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE.url}/sitemap.xml\n`);
+  if (SITE.url) put('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${SITE.url}${u}</loc></url>`).join('\n')}\n</urlset>`); put('robots.txt', `User-agent: *\nAllow: /\n${SITE.url ? `\nSitemap: ${SITE.url}/sitemap.xml\n` : ''}`);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#181816"/><g transform="translate(116 116) scale(10)" fill="#ff6b2c">${icons.logo.replace(/<svg[^>]*>|<\/svg>/g, '')}</g></svg>`; put('icon.svg', svg);
   const { chromium } = await import('playwright').catch(() => import('/opt/node22/lib/node_modules/playwright/index.mjs')).catch(() => ({})); const icon = 'src/static/icon-512.png';
   if (!fs.existsSync(icon)) { const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 512, height: 512 } }); await p.setContent(`<style>*{margin:0}</style>${svg}`); await p.screenshot({ path: icon }); await p.setViewportSize({ width: 192, height: 192 }); await p.screenshot({ path: 'src/static/icon-192.png' }); await b.close(); }
