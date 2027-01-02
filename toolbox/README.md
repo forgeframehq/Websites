@@ -1,6 +1,6 @@
 # Toolbox (working name)
 
-1,186 small tools that run in the visitor's browser. No uploads, accounts or adverts. The name and address are placeholders in `src/site.js`.
+1,243 small tools that run in the visitor's browser. No uploads, accounts or adverts. The name and address are placeholders in `src/site.js`.
 
 ```bash
 npm install
@@ -34,3 +34,13 @@ When the site has its final address, set `url` in `src/site.js`. Until then ther
 ## Adding a tool
 
 Add a `T(slug, name, description, fields, run, options)` line to a file in `src/tools/`. `src/kit.js` explains the fields and results. Give it `x`, a piece of the correct answer, so the tests check it. Read `UI-UX-RULEBOOK.md` first.
+
+## India tools: what needs updating
+
+Tax slabs, savings rates, PF, DA, GST and form photo limits are in `src/tools/india.js`, last checked in January 2027.
+
+- After each Union Budget (1 February): income tax, capital gains, HRA and cost inflation index.
+- Every quarter: PPF, Sukanya Samriddhi and post office rates.
+- When a new exam notice comes out: the photo and signature sizes (`PH` and the signature list).
+
+Every tool in this category says that it is independent and not a government website. Do not use official emblems or logos.

@@ -1,5 +1,5 @@
 // HTML for every page. Used by build.mjs (static files) and by the one-page preview.
-import { SITE, CATS, POPULAR } from './site.js';
+import { SITE, CATS, POPULAR, ALSO } from './site.js';
 import { BOARD, AWAY, HERE } from './board.js';
 export const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // M: { tools: [{slug,name,desc,cat,note,files}], icons: {name: svg} }
@@ -26,7 +26,7 @@ export const home = (M, R) => `<section class="hero"><h1>Your files never leave 
 <div class="trips"><div class="trip"><h3>A site that uploads</h3>${AWAY}</div><div class="trip"><h3>${esc(SITE.name)}</h3>${HERE}</div></div></section>
 <section><h2>Used most</h2><div class="list">${POPULAR.map((s) => M.by[s]).filter(Boolean).map((t) => link(R, t)).join('')}</div></section>
 <section><h2>Everything in the box</h2><div class="index">${Object.entries(CATS).map(([k, [slug, name, line]]) => `<a href="${R}${slug}/"><b>${esc(name)}</b><span>${esc(line)}</span><small>${M.tools.filter((t) => t.cat === k).length}</small></a>`).join('')}</div></section>`;
-export const category = (M, R, k) => { const [, name, line] = CATS[k], a = M.tools.filter((t) => t.cat === k); return `<nav class="crumb" aria-label="You are here"><a href="${R || './'}">Home</a></nav><section class="head"><h1>${esc(name)}</h1><p>${esc(line)} ${a.length} tools, and all of them run on your device.</p></section><label class="fld filter"><span>Narrow this list</span><input class="inp" type="search" data-filter></label><div class="list" id="list">${a.map((t) => link(R, t)).join('')}</div><p class="empty" id="none" hidden>Nothing here matches. Search all tools instead.</p>`; };
+export const category = (M, R, k) => { const [, name, line] = CATS[k], a = [...(ALSO[k] || []).map((s) => M.by[s]), ...M.tools.filter((t) => t.cat === k)]; return `<nav class="crumb" aria-label="You are here"><a href="${R || './'}">Home</a></nav><section class="head"><h1>${esc(name)}</h1><p>${esc(line)} ${a.length} tools, and all of them run on your device.${k === 'india' ? ' This is an independent website, not a government one.' : ''}</p></section><label class="fld filter"><span>Narrow this list</span><input class="inp" type="search" data-filter></label><div class="list" id="list">${a.map((t) => link(R, t)).join('')}</div><p class="empty" id="none" hidden>Nothing here matches. Search all tools instead.</p>`; };
 const STOP = new Set('to and the for with from of a in on or calculator generator converter maker tool your'.split(' '));
 const toks = (t) => `${t.name} ${t.name} ${t.desc}`.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && !STOP.has(w));
 export function related(M, t) { const q = new Set(toks(t)); return M.tools.filter((x) => x !== t).map((x) => [toks(x).filter((w) => q.has(w)).length + (x.cat === t.cat ? 1.5 : 0), x]).sort((a, b) => b[0] - a[0]).slice(0, 6).map((x) => x[1]); }

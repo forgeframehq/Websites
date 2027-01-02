@@ -4,6 +4,7 @@ export const SITE = { name: 'Toolbox', tagline: 'free tools that keep your files
 export const CATS = {
   pdf: ['pdf-tools', 'PDF and documents', 'Merge, split, sign, shrink and convert.'],
   image: ['image-tools', 'Images', 'Convert, resize, crop, hide and make.'],
+  india: ['india-tools', 'India: forms, IDs and tax', 'Photos, exams, Aadhaar, PAN, GST, tax and savings.'],
   media: ['audio-video-tools', 'Sound and video', 'Cut, convert, record and caption.'],
   text: ['text-tools', 'Text', 'Count, clean, sort and style words.'],
   data: ['data-tools', 'Data and spreadsheets', 'CSV, Excel, JSON and charts.'],
@@ -23,10 +24,12 @@ export const CATS = {
   fun: ['games-fun-tools', 'Games and fun', 'Dice, puzzles and quick games.'],
   device: ['file-device-tools', 'Files and device checks', 'ZIP, rename, camera and keyboard tests.'],
 };
-export const POPULAR = ['merge-pdf', 'heic-to-jpg', 'image-compressor', 'qr-code-generator', 'word-counter', 'percentage-calculator', 'password-generator', 'json-formatter', 'video-to-mp3', 'length-converter', 'invoice-generator', 'age-calculator'];
+export const POPULAR = ['merge-pdf', 'heic-to-jpg', 'image-compressor', 'qr-code-generator', 'word-counter', 'percentage-calculator', 'password-generator', 'json-formatter', 'video-to-mp3', 'passport-photo-maker', 'invoice-generator', 'age-calculator'];
 
 // "Start with a file": which tools come first, and which typing tools also take a text file (by file ending)
-export const BEST = ['image-compressor', 'image-resizer', 'crop-image', 'image-converter', 'remove-background', 'remove-exif', 'images-to-pdf', 'image-to-text', 'compress-pdf', 'merge-pdf', 'split-pdf', 'pdf-to-jpg', 'pdf-to-word', 'add-text-to-pdf', 'protect-pdf', 'video-compressor', 'video-to-mp3', 'video-trimmer', 'video-converter', 'video-to-gif', 'audio-converter', 'audio-trimmer', 'audio-volume', 'csv-viewer', 'csv-to-excel', 'csv-to-json', 'excel-viewer', 'excel-to-csv', 'word-to-pdf', 'word-to-text', 'zip-opener'];
+// Tools from other groups that a group's page also lists, first
+export const ALSO = { india: ['passport-photo-maker', 'image-compressor', 'unlock-pdf'] };
+export const BEST = ['image-compressor', 'passport-photo-maker', 'exam-photo-resizer', 'signature-resizer', 'image-resizer', 'crop-image', 'image-converter', 'remove-background', 'remove-exif', 'images-to-pdf', 'image-to-text', 'compress-pdf', 'compress-pdf-to-size', 'merge-pdf', 'split-pdf', 'pdf-to-jpg', 'pdf-to-word', 'add-text-to-pdf', 'protect-pdf', 'documents-to-pdf-under-size', 'video-compressor', 'video-to-mp3', 'video-trimmer', 'video-converter', 'video-to-gif', 'audio-converter', 'audio-trimmer', 'audio-volume', 'csv-viewer', 'csv-to-excel', 'csv-to-json', 'excel-viewer', 'excel-to-csv', 'word-to-pdf', 'word-to-text', 'zip-opener'];
 export const TEXTS = {
   txt: 'word-counter text-to-pdf find-and-replace remove-duplicate-lines sort-lines text-compare text-to-word reading-time-calculator readability-checker remove-line-breaks remove-extra-spaces extract-emails extract-urls text-redactor word-frequency-counter uppercase-converter title-case-converter',
   md: 'markdown-editor markdown-to-pdf markdown-formatter text-to-word markdown-table-to-csv word-counter', json: 'json-formatter json-viewer json-to-csv json-to-excel json-validator json-repair json-minifier json-to-yaml json-to-xml json-to-toml jsonpath-tester json-flatten json-to-typescript json-schema-generator json-diff',

@@ -54,6 +54,7 @@ function field(f, v, change, files) {
   const hint = f.hint ? `<small>${esc(f.hint)}</small>` : '', lab = `<span>${esc(f.label)}</span>`, set = (x, now) => { v[f.id] = x; change(now); };
   if (f.k === 'file') return files(f, set);
   if (f.k === 'box') return boxField(f, v, set);
+  if (f.k === 'frame') return frameField(f, v, set);
   if (f.k === 'chk') { const e = $(`<label class="chk"><input type="checkbox"${f.val ? ' checked' : ''}>${lab}</label>`); e.firstChild.onchange = (x) => set(x.target.checked); return e; }
   if (f.k === 'sel') {
     const o = f.opts.map((x) => Array.isArray(x) ? x : [x, x]), short = o.length <= 4 && o.every((x) => String(x[1]).length <= 18) && o.reduce((a, x) => a + String(x[1]).length, 0) <= 44;
@@ -87,6 +88,22 @@ function boxField(f, v, set) {
   e.picture = async (x) => { if (!x) { e.hidden = true; return; } try { const { load } = await import('./lib/img.js'), c1 = await load(x); im.src = c1.toDataURL('image/jpeg', 0.7); im.style.aspectRatio = `${c1.width} / ${c1.height}`; e.hidden = false; } catch { e.hidden = true; } }; return e;
 }
 
+// Move a photo behind a frame of a set shape, with lines for the top of the head and the chin. f.shape(v) gives { w, h, top, chin }
+function frameField(f, v, set) {
+  const b = v[f.id] = { x: 0.5, y: 0.45, z: 1, r: 0 }, e = $(`<div class="fld framer" hidden><span>${esc(f.label)}</span><canvas tabindex="0" role="application" aria-label="${esc(f.label)}. Arrow keys move the photo. Plus and minus zoom."></canvas><small>${esc(f.help || 'Drag the photo to move it.')}</small></div>`), cv = e.querySelector('canvas'); let im, P, ask, pts = new Map(), gap = 0;
+  const sl = (l, k, a, z, st) => { const q = $(`<label class="fld rng"><span>${l}<output>${b[k]}</output></span><input type="range" min="${a}" max="${z}" step="${st}" value="${b[k]}"></label>`), i = q.querySelector('input'); i.oninput = () => { b[k] = +i.value; draw(); save(); }; q.sync = () => { i.value = b[k]; q.querySelector('output').textContent = Math.round(b[k] * 100) / 100; }; return q; }, Z = sl('Zoom', 'z', 1, 6, 0.02), R = sl('Tilt', 'r', -20, 20, 0.5); e.append(Z, R);
+  const save = () => { clearTimeout(ask); ask = setTimeout(() => set({ ...b }), 60); };
+  const draw = () => { if (!im || !P) return; const s = f.shape(v), W = s.w >= s.h ? 640 : Math.round(640 * s.w / s.h), H = Math.round(W * s.h / s.w), p = P.place(im.width, im.height, b, W, H); b.x = p.x / im.width; b.y = p.y / im.height; cv.width = W; cv.height = H; cv.style.aspectRatio = `${W} / ${H}`; const x = cv.getContext('2d'); x.drawImage(P.paint(im, im.width, im.height, b, W, H), 0, 0);
+    if (s.top !== undefined) { x.font = '600 20px system-ui, sans-serif'; for (const [y, t] of [[s.top, 'Top of head'], [s.chin, 'Chin']]) { const Y = y * H; x.setLineDash([12, 8]); x.lineWidth = 5; x.strokeStyle = '#000'; x.beginPath(); x.moveTo(0, Y); x.lineTo(W, Y); x.stroke(); x.lineWidth = 3; x.strokeStyle = '#ff6b2c'; x.stroke(); x.setLineDash([]); const w = x.measureText(t).width + 16, ty = y < 0.5 ? Y : Y - 28; x.fillStyle = '#000'; x.fillRect(0, ty, w, 28); x.fillStyle = '#fff'; x.fillText(t, 8, ty + 21); } } Z.sync(); R.sync(); };
+  const move = (dx, dy) => { const p = P.place(im.width, im.height, b, cv.width, cv.height), c = Math.cos(p.t), s = Math.sin(p.t); b.x = (p.x - (dx * c + dy * s) / p.k) / im.width; b.y = (p.y - (-dx * s + dy * c) / p.k) / im.height; draw(); save(); }, far = () => { const [a, c] = [...pts.values()]; return Math.hypot(a[0] - c[0], a[1] - c[1]); };
+  cv.onpointerdown = (ev) => { if (!im) return; ev.preventDefault(); cv.focus({ preventScroll: true }); cv.setPointerCapture(ev.pointerId); pts.set(ev.pointerId, [ev.clientX, ev.clientY]); if (pts.size === 2) gap = far(); };
+  cv.onpointermove = (ev) => { const o = pts.get(ev.pointerId); if (!o) return; const k = cv.width / cv.getBoundingClientRect().width; pts.set(ev.pointerId, [ev.clientX, ev.clientY]); if (pts.size === 2) { const g = far(); if (gap) b.z = Math.min(6, Math.max(1, b.z * g / gap)); gap = g; } move((ev.clientX - o[0]) * k / pts.size, (ev.clientY - o[1]) * k / pts.size); };
+  cv.onpointerup = cv.onpointercancel = (ev) => { pts.delete(ev.pointerId); gap = 0; };
+  cv.onkeydown = (ev) => { if (!im) return; const k = { ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, -6], ArrowDown: [0, 6] }[ev.key]; if (k) move(...k); else if (/^[+=-]$/.test(ev.key)) { b.z = Math.min(6, Math.max(1, b.z + (ev.key === '-' ? -0.05 : 0.05))); draw(); save(); } else return; ev.preventDefault(); };
+  e.picture = async (x) => { if (!x) { e.hidden = true; im = null; return; } try { P ||= await import('./lib/photo.js'); const { load, fit } = await import('./lib/img.js'), c = await load(x), k = Math.min(1, 1600 / Math.max(c.width, c.height)); im = k < 1 ? fit(c, c.width * k, c.height * k) : c; Object.assign(b, { x: 0.5, y: 0.45, z: 1, r: 0 }); e.hidden = false; draw(); save(); } catch { e.hidden = true; } };
+  e.reshape = draw; return e;
+}
+
 // ---- the tool ----
 export function mount(el, q, cat, given = []) {
   const out = $('<div class="result" aria-live="polite"></div>'); el.replaceChildren(); el.classList.remove('err');
@@ -104,9 +121,11 @@ export function mount(el, q, cat, given = []) {
     finally { clearTimeout(slow); if (k === run) { say(''); delete el.dataset.busy; goB && (goB.disabled = false); el.dataset.runs = +(el.dataset.runs || 0) + 1; } }
   };
   let goB; const boxes = [];
-  const change = (now) => { boxes.forEach((b) => b.last !== v[b.of] && b.e.picture(b.last = v[b.of])); if (goB) { goB.disabled = !ready(); return; } clearTimeout(tm); tm = setTimeout(exec, now ? 0 : fs.length ? 350 : 120); };
+  const whens = [], show = () => whens.forEach(([e, w]) => { e.classList.toggle('off', !w(v)); });
+  const change = (now) => { show(); boxes.forEach((b) => b.last !== v[b.of] ? b.e.picture(b.last = v[b.of]) : b.e.reshape?.()); if (goB) { goB.disabled = !ready(); return; } clearTimeout(tm); tm = setTimeout(exec, now ? 0 : fs.length ? 350 : 120); };
   const form = $('<form class="card fields"></form>'); form.onsubmit = (e) => { e.preventDefault(); if (go) { if (goB && !goB.disabled) goB.click(); } else exec(); };
-  let pair = null; for (const f of q.fields) { const e = field(f, v, change, (x, s) => fileField(x, s, first)); if (f.k === 'box') boxes.push({ e, of: f.of }); const sm = ['num', 'line', 'date', 'time', 'col'].includes(f.k) || (f.k === 'sel' && e.classList.contains('fld')); if (sm) { if (!pair) form.append(pair = $('<div class="pairs"></div>')); pair.append(e); } else { pair = null; form.append(e); } }
+  let pair = null; for (const f of q.fields) { const e = field(f, v, change, (x, s) => fileField(x, s, first)); if (f.k === 'box' || f.k === 'frame') boxes.push({ e, of: f.of }); if (f.when) whens.push([e, f.when]); const sm = ['num', 'line', 'date', 'time', 'col'].includes(f.k) || (f.k === 'sel' && e.classList.contains('fld')); if (sm) { if (!pair) form.append(pair = $('<div class="pairs"></div>')); pair.append(e); } else { pair = null; form.append(e); } }
+  show();
   if (go) { goB = btn(go, () => { goB.disabled = true; exec().then(() => { if (out.getBoundingClientRect().top > innerHeight - 120) out.scrollIntoView({ block: 'nearest' }); }); }, 'main wide'); goB.type = 'button'; if (need.length) goB.disabled = true; form.append(goB); }
   if (q.again) form.append(btn(q.again, exec, 'main wide'));
   el.classList.add('split'); if (form.childElementCount) el.append(form); const side = $('<div class="side"></div>'); side.append(st, out, $(`<p class="hint">${need.length ? `Your result will show here.` : 'Your result shows here.'}</p>`)); el.append(side);

@@ -2,7 +2,7 @@ import { mount, toast, copy, icons, saver } from './ui.js';
 import { CATS, TEXTS, ALIAS as alias, BEST } from './site.js';
 import * as P from './pages.js';
 const LOAD = {
-  text: () => import('./tools/text.js'), math: () => import('./tools/math.js'), codes: () => import('./tools/codes.js'), security: () => import('./tools/security.js'), dev: () => import('./tools/dev.js'), data: () => import('./tools/data.js'), money: () => import('./tools/money.js'), units: () => import('./tools/units.js'), time: () => import('./tools/time.js'), health: () => import('./tools/health.js'), home: () => import('./tools/home.js'), science: () => import('./tools/science.js'), design: () => import('./tools/design.js'), image: () => import('./tools/image.js'), pdf: () => import('./tools/pdf.js'), media: () => import('./tools/media.js'), social: () => import('./tools/social.js'), work: () => import('./tools/work.js'), fun: () => import('./tools/fun.js'), device: () => import('./tools/device.js'),
+  text: () => import('./tools/text.js'), math: () => import('./tools/math.js'), codes: () => import('./tools/codes.js'), security: () => import('./tools/security.js'), dev: () => import('./tools/dev.js'), data: () => import('./tools/data.js'), money: () => import('./tools/money.js'), units: () => import('./tools/units.js'), time: () => import('./tools/time.js'), health: () => import('./tools/health.js'), home: () => import('./tools/home.js'), science: () => import('./tools/science.js'), design: () => import('./tools/design.js'), image: () => import('./tools/image.js'), india: () => import('./tools/india.js'), pdf: () => import('./tools/pdf.js'), media: () => import('./tools/media.js'), social: () => import('./tools/social.js'), work: () => import('./tools/work.js'), fun: () => import('./tools/fun.js'), device: () => import('./tools/device.js'),
 };
 const R = document.body.dataset.root ?? '', ONE = document.body.dataset.one !== undefined; // ONE: every page in one file, for previews
 const $ = (s, e = document) => e.querySelector(s), esc = P.esc;
@@ -11,7 +11,7 @@ const ICONS = JSON.parse($('#icons').textContent); icons(ICONS);
 
 // ---- list of tools, fetched when first needed ----
 let M; const index = async () => { if (M) return M; const a = await (await fetch(new URL('../tools.json', import.meta.url))).json(); const tools = a.map(([slug, name, desc, cat, k, files, note, multi, text]) => ({ slug, name, desc, cat, k, files, note, multi, text })); return (M = { tools, by: Object.fromEntries(tools.map((t) => [t.slug, t])), icons: ICONS }); };
-const words = (x) => x.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const words = (x) => x.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/(\d)(kb|mb)\b/g, '$1 $2').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const SAME = { colour: 'color', color: 'colour', photo: 'image', picture: 'image', jpeg: 'jpg', docx: 'word', cv: 'resume', resume: 'cv', weight: 'bmi', combine: 'merge', join: 'merge', cut: 'trim', shrink: 'compress', reduce: 'compress', smaller: 'compress', excel: 'xlsx', grey: 'black', translate: 'converter', compress: 'compressor', resize: 'resizer', vat: 'tax', gst: 'tax' };
 function search(tools, q) {
   const w = words(q).filter((x) => !['to', 'a', 'the', 'of', 'for', 'my', 'how', 'do', 'i', 'an', 'from', 'into'].includes(x)); if (!w.length) return [];

@@ -2,7 +2,7 @@
 // node build.mjs preview    -> preview/  the same site as a single page, for a private preview
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { createHash } from 'node:crypto';
 import * as esbuild from 'esbuild';
-import { SITE, CATS, BEST, TEXTS, POPULAR } from './src/site.js'; import * as P from './src/pages.js';
+import { SITE, CATS, ALSO, BEST, TEXTS, POPULAR } from './src/site.js'; import * as P from './src/pages.js';
 const ONE = process.argv[2] === 'preview', OUT = ONE ? 'preview' : 'dist', esc = P.esc;
 fs.rmSync(OUT, { recursive: true, force: true }); for (const d of ['js', 'lib']) fs.mkdirSync(`${OUT}/${d}`, { recursive: true });
 const put = (f, x) => { f = `${OUT}/${f}`; fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, x); };
@@ -14,7 +14,7 @@ for (const k of Object.keys(CATS)) for (const t of (await import(`./src/tools/${
 const taken = new Set(['saved', 'all', 'privacy', 'about', 'licences', 'start-with-a-file', 'js', 'lib', 'home', 'main', ...Object.values(CATS).map((c) => c[0])]);
 for (const t of tools) if (taken.has(t.slug)) throw new Error('address used twice: ' + t.slug); else taken.add(t.slug);
 
-for (const x of [...BEST, ...POPULAR, ...Object.values(TEXTS).flatMap((y) => y.split(' '))]) if (!tools.some((t) => t.slug === x)) throw new Error('site.js names a tool that does not exist: ' + x);
+for (const x of [...BEST, ...Object.values(ALSO).flat(), ...POPULAR, ...Object.values(TEXTS).flatMap((y) => y.split(' '))]) if (!tools.some((t) => t.slug === x)) throw new Error('site.js names a tool that does not exist: ' + x);
 
 // pictures for buttons
 const lu = (n) => fs.readFileSync(nm(`lucide-static/icons/${n}.svg`), 'utf8').replace(/<!--[\s\S]*?-->/g, '').replace(/\s*class="[^"]*"/, '').replace(/\s*\n\s*/g, ' ').replace('<svg', '<svg aria-hidden="true"').replace(' xmlns="http://www.w3.org/2000/svg"', '').trim();
@@ -24,7 +24,7 @@ const M = { tools, by: Object.fromEntries(tools.map((t) => [t.slug, t])), icons 
 const ui = JSON.stringify(Object.fromEntries(Object.entries(icons).filter(([k]) => ONE || ['search', 'upload', 'download', 'copy', 'share', 'printer', 'x', 'up', 'down', 'alert'].includes(k))));
 
 // code
-const opts = { bundle: true, splitting: true, format: 'esm', outdir: `${OUT}/js`, minify: true, target: ['chrome109', 'safari16.4', 'firefox115'], external: ['*.woff2'], chunkNames: 'c-[hash]', entryNames: '[name]', metafile: true, legalComments: 'none', platform: 'browser', define: { 'process.env.NODE_ENV': '"production"', global: 'globalThis' }, alias: { crypto: './src/empty.js', fs: './src/empty.js', path: './src/empty.js', url: './src/empty.js', module: './src/empty.js', 'node:module': './src/empty.js' }, logLevel: 'error' };
+const opts = { bundle: true, splitting: true, format: 'esm', outdir: `${OUT}/js`, minify: true, target: ['chrome109', 'safari16.4', 'firefox115'], external: ['*.woff2'], chunkNames: 'c-[hash]', entryNames: '[name]', metafile: true, legalComments: 'none', platform: 'browser', define: { 'process.env.NODE_ENV': '"production"', global: 'globalThis' }, alias: { crypto: './src/empty.js', util: './src/empty.js', fs: './src/empty.js', path: './src/empty.js', url: './src/empty.js', module: './src/empty.js', 'node:module': './src/empty.js' }, logLevel: 'error' };
 // The preview can only hold a few hundred files, so there each package is one file instead of many small ones.
 const packs = new Map(), pack = { name: 'pack', setup(b) { b.onResolve({ filter: /^[@a-z]/ }, (a) => { if (a.kind !== 'dynamic-import' || a.importer.includes('node_modules')) return; const n = 'p-' + a.path.replace(/[^a-z0-9]+/gi, '-'); packs.set(n, a.path); return { path: `./${n}.js`, external: true }; }); } };
 const r = await esbuild.build({ ...opts, entryPoints: { app: 'src/app.js', theme: 'src/theme.js', style: 'src/style.css' }, plugins: ONE ? [pack] : [] });
